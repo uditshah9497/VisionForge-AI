@@ -1,5 +1,6 @@
 import pytest
-from backend.app.core.database import SessionLocal
+from backend.app.core.database import SessionLocal, Base, engine
+from backend.app.models import db_models
 from backend.app.api.routes import (
     health_check,
     get_available_models,
@@ -10,6 +11,9 @@ from backend.app.api.routes import (
 
 @pytest.fixture
 def db():
+    # Create all registered database tables before running tests
+    Base.metadata.create_all(bind=engine)
+
     session = SessionLocal()
     try:
         yield session
