@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: visionforge-db
+    environment:
+      POSTGRES_DB: visionforge
+      POSTGRES_USER: visionforge
+      POSTGRES_PASSWORD: visionforge_secure_password_change_me
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U visionforge"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - visionforge-net
+
+  # VisionForge AI Backend & Frontend
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: visionforge-app
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://visionforge:visionforge_secure_password_change_me@postgres:5432/visionforge
+      DEBUG: "False"
+      HOST: "0.0.0.0"
+      PORT: "8000"
+      ARTIFACTS_DIR: ./data/artifacts
+      REPORTS_DIR: ./data/reports
+      # Optional API Keys (leave empty for Demo mode)
+      GEMINI_API_KEY: ""
+      OPENAI_API_KEY: ""
+      ANTHROPIC_API_KEY: ""
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - visionforge-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  visionforge-net:
+    driver: bridge

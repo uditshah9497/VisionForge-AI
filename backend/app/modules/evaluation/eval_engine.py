@@ -8,7 +8,9 @@ from backend.app.modules.evaluation.adapters.openai_adapter import OpenAIAdapter
 from backend.app.modules.evaluation.adapters.anthropic_adapter import AnthropicAdapter
 from backend.app.modules.evaluation.adapters.demo_adapter import DemoAdapter
 from backend.app.modules.evaluation.normalizer import normalize_model_response
+from backend.app.modules.evaluation.metrics import MetricsCalculator
 from backend.app.core.config import GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY
+from backend.app.core.security import GroundTruthLeakageDetector, ModelProviderEnum
 
 def get_adapter_for_model(provider: str, model_name: str) -> BaseModelAdapter:
     """Factory to instantiate the appropriate multimodal model adapter."""
@@ -45,33 +47,53 @@ class EvaluationEngine:
           - category
           - difficulty
           - question_text
-          - expected_answer
+          - expected_answer (NOT passed to adapter)
           - answer_type
           - image_path
+          
+        SECURITY: expected_answer is NEVER passed to model adapter to prevent ground truth leakage.
         """
+        # Validate provider
+        try:
+            provider = ModelProviderEnum.validate(provider)
+        except ValueError as e:
+            raise ValueError(str(e))
+
         adapter = get_adapter_for_model(provider, model_name)
         run_id = f"run_{uuid.uuid4().hex[:8]}"
-        started_at = datetime.now(timezone.utc).isoformat()
+        started_at = datetime.now(timezone.utc)
+        started_at_iso = started_at.isoformat()
 
         responses = []
         total_latency = 0.0
         total_cost = 0.0
+        latencies = []
 
         for task in tasks:
             img_path = task.get("image_path", "")
             q_text = task.get("question_text", "")
-            expected = task.get("expected_answer", "")
+            expected = task.get("expected_answer", "")  # STORED locally, never sent to adapter
             atype = task.get("answer_type", "text")
             cat = task.get("category", "identification")
+            difficulty = task.get("difficulty", "medium")
 
-            context = {
-                "expected_answer": expected,
+            # Build safe context - NEVER includes expected_answer
+            safe_context = {
                 "category": cat,
-                "difficulty": task.get("difficulty", "medium")
+                "difficulty": difficulty,
+                "question_id": task.get("question_id", ""),
+                "scene_id": task.get("scene_id", "")
             }
 
+            # Validate context for ground truth leakage
             try:
-                eval_res = adapter.evaluate(img_path, q_text, context=context)
+                safe_context = GroundTruthLeakageDetector.validate_evaluation_context(safe_context)
+            except ValueError as e:
+                # This should never happen with our safe_context, but good defensive check
+                raise e
+
+            try:
+                eval_res = adapter.evaluate(img_path, q_text, context=safe_context)
                 raw = eval_res["raw_response"]
                 lat = eval_res["latency_ms"]
                 cost = eval_res["estimated_cost_usd"]
@@ -88,13 +110,25 @@ class EvaluationEngine:
 
             total_latency += lat
             total_cost += cost
+            latencies.append(lat)
+
+            # Audit log this evaluation
+            GroundTruthLeakageDetector.audit_evaluation(
+                question_id=task.get("question_id", ""),
+                model_name=adapter.model_name,
+                is_correct=is_correct,
+                raw_response=raw,
+                context_keys=list(safe_context.keys()),
+                timestamp=datetime.now(timezone.utc).isoformat()
+            )
 
             responses.append({
                 "question_id": task.get("question_id"),
+                "scene_id": task.get("scene_id", ""),
                 "category": cat,
-                "difficulty": task.get("difficulty", "medium"),
+                "difficulty": difficulty,
                 "question_text": q_text,
-                "expected_answer": expected,
+                "expected_answer": expected,  # STORED in result for analysis, clearly labeled
                 "raw_response": raw,
                 "normalized_answer": norm_ans,
                 "is_correct": is_correct,
@@ -102,35 +136,34 @@ class EvaluationEngine:
                 "prompt_tokens": p_tokens,
                 "completion_tokens": c_tokens,
                 "estimated_cost_usd": cost,
-                "failure_category": failure
+                "failure_category": failure,
+                "answer_type": atype
             })
 
-        # Calculate Aggregate Metrics
+        # Calculate comprehensive metrics
         total_tasks = len(responses)
         correct_tasks = sum(1 for r in responses if r["is_correct"])
-        overall_acc = round(correct_tasks / total_tasks, 4) if total_tasks > 0 else 0.0
-        avg_lat = round(total_latency / total_tasks, 2) if total_tasks > 0 else 0.0
+        overall_acc = MetricsCalculator.calculate_accuracy(correct_tasks, total_tasks)
+        avg_lat = MetricsCalculator.calculate_latency_percentiles(latencies)["mean"] if latencies else 0.0
 
-        # Category breakdowns
-        metrics: Dict[str, float] = {
-            "overall_accuracy": overall_acc,
-            "average_latency_ms": avg_lat,
-            "total_cost_usd": round(total_cost, 6)
-        }
+        # Compile comprehensive metrics
+        comprehensive_metrics = MetricsCalculator.compile_comprehensive_metrics(
+            responses,
+            total_cost=total_cost,
+            run_duration_seconds=(datetime.now(timezone.utc) - started_at).total_seconds()
+        )
 
-        # Metrics by category
-        categories = set(r["category"] for r in responses)
-        for c in categories:
-            cat_res = [r for r in responses if r["category"] == c]
-            c_acc = sum(1 for r in cat_res if r["is_correct"]) / len(cat_res) if cat_res else 0.0
-            metrics[f"acc_{c}"] = round(c_acc, 4)
-
-        # Metrics by difficulty
-        difficulties = set(r["difficulty"] for r in responses)
-        for d in difficulties:
-            diff_res = [r for r in responses if r["difficulty"] == d]
-            d_acc = sum(1 for r in diff_res if r["is_correct"]) / len(diff_res) if diff_res else 0.0
-            metrics[f"acc_diff_{d}"] = round(d_acc, 4)
+        # Build backward-compatible metrics dict
+        metrics_dict = {}
+        cm = comprehensive_metrics
+        
+        # Add per-category metrics
+        for cat, cat_metrics in cm.get("per_category", {}).items():
+            metrics_dict[f"acc_{cat}"] = cat_metrics.get("accuracy", 0.0)
+        
+        # Add per-difficulty metrics
+        for diff, diff_metrics in cm.get("per_difficulty", {}).items():
+            metrics_dict[f"acc_diff_{diff}"] = diff_metrics.get("accuracy", 0.0)
 
         completed_at = datetime.now(timezone.utc).isoformat()
 
@@ -144,9 +177,10 @@ class EvaluationEngine:
             "overall_accuracy": overall_acc,
             "avg_latency_ms": avg_lat,
             "total_cost_usd": round(total_cost, 6),
-            "metrics": metrics,
+            "metrics": metrics_dict,  # Backward compatibility
+            "comprehensive_metrics": comprehensive_metrics,  # New comprehensive metrics
             "responses": responses,
-            "started_at": started_at,
+            "started_at": started_at_iso,
             "completed_at": completed_at,
             "status": "completed"
         }
