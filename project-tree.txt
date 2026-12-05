@@ -1,0 +1,124 @@
+Folder PATH listing for volume OS
+Volume serial number is 5650-96D7
+C:.
+|   .env.example
+|   .gitignore
+|   conftest.py
+|   project-tree.txt
+|   pytest.ini
+|   README.md
+|   run.py
+|   
++---backend
+|   \---app
+|       |   main.py
+|       |   __init__.py
+|       |   
+|       +---api
+|       |       routes.py
+|       |       
+|       +---core
+|       |       config.py
+|       |       database.py
+|       |       __init__.py
+|       |       
+|       +---models
+|       |       db_models.py
+|       |       schemas.py
+|       |       __init__.py
+|       |       
+|       \---modules
+|           +---adversarial
+|           |       blind_spot.py
+|           |       
+|           +---analytics
+|           |       reporting.py
+|           |       
+|           +---evaluation
+|           |   |   eval_engine.py
+|           |   |   normalizer.py
+|           |   |   
+|           |   \---adapters
+|           |           anthropic_adapter.py
+|           |           base.py
+|           |           demo_adapter.py
+|           |           gemini_adapter.py
+|           |           openai_adapter.py
+|           |           
+|           +---ground_truth
+|           |       gt_engine.py
+|           |       
+|           +---questions
+|           |       question_engine.py
+|           |       templates.py
+|           |       
+|           +---synthetic
+|           |       components.py
+|           |       generator.py
+|           |       renderer.py
+|           |       
+|           \---validation
+|                   rules.py
+|                   task_validator.py
+|                   
++---data
+|   +---artifacts
+|   |       .gitkeep
+|   |       
+|   \---reports
+|           .gitkeep
+|           
++---docs
+|       API_REFERENCE.md
+|       ARCHITECTURE.md
+|       
++---frontend
+|   |   index.html
+|   |   package-lock.json
+|   |   package.json
+|   |   postcss.config.js
+|   |   tailwind.config.js
+|   |   tsconfig.json
+|   |   vite.config.ts
+|   |   
+|   \---src
+|       |   App.tsx
+|       |   index.css
+|       |   main.tsx
+|       |   
+|       +---components
+|       |   +---layout
+|       |   |       Navbar.tsx
+|       |   |       Sidebar.tsx
+|       |   |       
+|       |   \---views
+|       |           AnalyticsView.tsx
+|       |           BlindSpotView.tsx
+|       |           GroundTruthView.tsx
+|       |           ModelArenaView.tsx
+|       |           OverviewView.tsx
+|       |           QuestionFactoryView.tsx
+|       |           ReportsView.tsx
+|       |           SettingsView.tsx
+|       |           SyntheticStudioView.tsx
+|       |           ValidationCenterView.tsx
+|       |           
+|       +---services
+|       |       api.ts
+|       |       
+|       \---types
+|               index.ts
+|               
++---scripts
+|       seed_demo_data.py
+|       
+\---tests
+        test_api_endpoints.py
+        test_blind_spot.py
+        test_e2e_pipeline.py
+        test_evaluation_and_normalization.py
+        test_image_rendering.py
+        test_question_and_ground_truth.py
+        test_scene_generation.py
+        test_validation_engine.py
+        
