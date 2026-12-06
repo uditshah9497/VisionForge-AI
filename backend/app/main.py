@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
-from backend.app.core.config import DEBUG, ARTIFACTS_DIR, REPORTS_DIR, BASE_DIR
+from backend.app.core.config import DEBUG, HOST, ARTIFACTS_DIR, REPORTS_DIR, BASE_DIR
 from backend.app.core.database import Base, engine
 from backend.app.models import db_models
 from backend.app.api.routes import router as api_router
@@ -65,4 +65,4 @@ else:
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("backend.app.main:app", host="0.0.0.0", port=8000, reload=DEBUG)
+    uvicorn.run("backend.app.main:app", host=HOST, port=8000, reload=DEBUG)

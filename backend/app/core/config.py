@@ -13,7 +13,8 @@ REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 # Settings
 PORT = int(os.getenv("PORT", "8000"))
-HOST = os.getenv("HOST", "0.0.0.0")
+# Binding to all interfaces is intentional for Docker deployment.
+HOST = os.getenv("HOST", "0.0.0.0")  # nosec B104
 DEBUG = os.getenv("DEBUG", "True").lower() in ("true", "1", "yes")
 
 # Database URL: defaults to SQLite for portable dev, supports PostgreSQL
