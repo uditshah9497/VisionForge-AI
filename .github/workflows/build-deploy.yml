@@ -1,4 +1,4 @@
-```yaml
+
 name: Build & Deploy
 
 on:
@@ -75,4 +75,3 @@ jobs:
 
           ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" \
             "cd /app && docker-compose pull && docker-compose up -d"
-```
