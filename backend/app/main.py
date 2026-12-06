@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 
 from backend.app.core.config import DEBUG, ARTIFACTS_DIR, REPORTS_DIR, BASE_DIR
 from backend.app.core.database import Base, engine
+from backend.app.models import db_models
 from backend.app.api.routes import router as api_router
 
 # Initialize database schema

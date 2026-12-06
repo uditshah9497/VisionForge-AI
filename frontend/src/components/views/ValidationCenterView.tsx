@@ -28,19 +28,19 @@ export const ValidationCenterView: React.FC = () => {
   const stats = [
     {
       label: 'Total Questions Validated',
-      value: validation?.total_questions || 0,
+      value: validation?.total_evaluated ?? 0,
       icon: CheckCircle2,
       color: 'text-blue-400'
     },
     {
       label: 'Passed Validation',
-      value: validation?.passed_questions || 0,
+      value: validation?.passed_count ?? 0,
       icon: CheckCircle2,
       color: 'text-emerald-400'
     },
     {
       label: 'Rejected Questions',
-      value: validation?.failed_questions || 0,
+      value: validation?.failed_count ?? 0,
       icon: AlertTriangle,
       color: 'text-amber-400'
     },
